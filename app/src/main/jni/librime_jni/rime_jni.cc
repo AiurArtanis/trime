@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "frontend.h"
+#include "forgotten_candidates.h"
 #include "jni-utils.h"
 #include "objconv.h"
 #include "session.h"
@@ -36,7 +37,7 @@ class Rime {
     return instance;
   }
 
-  void startup(bool fullCheck,
+  void startup(bool fullCheck, const std::string& forgottenPath,
                const RimeNotificationHandler& notificationHandler) {
     if (!rime) return;
     const char* userDir = getenv("RIME_USER_DATA_DIR");
@@ -56,6 +57,7 @@ class Rime {
 
     rime->setup(&trime_traits);
     rime->initialize(&trime_traits);
+    astra::InstallForgottenFilter(forgottenPath);
     rime->set_notification_handler(notificationHandler, GlobalRef->jvm);
     const bool started = rime->start_maintenance(fullCheck);
     // A notification is sent before the worker actually exits. Do not expose
@@ -169,12 +171,8 @@ class Rime {
     }
   }
 
-  bool deleteCandidate(size_t index, bool global) {
-    if (global) {
-      return rime->delete_candidate(session(), index);
-    } else {
-      return rime->delete_candidate_on_current_page(session(), index);
-    }
+  bool deleteCandidate(size_t index, bool global, const std::string& expected) {
+    return astra::ForgetCandidate(session(), index, global, expected);
   }
 
   bool changePage(bool backward) {
@@ -248,7 +246,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* jvm, void* reserved) {
 
 extern "C" JNIEXPORT void JNICALL Java_com_osfans_trime_core_Rime_startupRime(
     JNIEnv* env, jclass clazz, jstring shared_dir, jstring user_dir,
-    jstring version_name, jboolean full_check) {
+    jstring version_name, jstring forgotten_path, jboolean full_check) {
   // for rime shared data dir
   setenv("RIME_SHARED_DATA_DIR", CString(env, shared_dir), 1);
   // for rime user data dir
@@ -274,7 +272,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_osfans_trime_core_Rime_startupRime(
                               type, *vararg);
   };
 
-  Rime::Instance().startup(full_check, notificationHandler);
+  Rime::Instance().startup(full_check, *CString(env, forgotten_path), notificationHandler);
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -411,8 +409,10 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_osfans_trime_core_Rime_deleteRimeCandidate(JNIEnv* env,
                                                     jclass /* thiz */,
                                                     jint index,
-                                                    jboolean global) {
-  return Rime::Instance().deleteCandidate(index, global);
+                                                    jboolean global, jbyteArray expected) {
+  std::string text(env->GetArrayLength(expected), 0);
+  env->GetByteArrayRegion(expected, 0, text.size(), reinterpret_cast<jbyte*>(text.data()));
+  return Rime::Instance().deleteCandidate(index, global, text);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL

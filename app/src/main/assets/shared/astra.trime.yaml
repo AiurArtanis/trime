@@ -1378,7 +1378,7 @@ preset_keyboards:
       - {click: '*', long_click: '±', key_back_color: bgn, key_text_color: tgn, key_symbol_color: sgn}
       - {click: space1, key_back_color: bgn, key_text_color: tgn, key_symbol_color: sgn}
       - {click: Keyboard_default, long_click: ':', key_back_color: bgn, key_text_color: 'tgn', key_symbol_color: sgn}
-      - {click: ., long_click: Keyboard_bqrw, key_back_color: bgn, key_text_color: tgn, key_symbol_color: sgn}
+      - {click: Astra_decimal, long_click: Keyboard_bqrw, key_back_color: bgn, key_text_color: tgn, key_symbol_color: sgn}
       - {click: Astra_digit_0, long_click: cut}
       - {click: '=', long_click: '≠', key_back_color: bgn, key_text_color: tgn, key_symbol_color: sgn}
       - {click: '/', long_click: '\', key_back_color: bgn, key_text_color: tgn, key_symbol_color: sgn}
@@ -4412,6 +4412,7 @@ preset_keys:
   竖标点: {command: astra_symbol_group, option: 'bdz', label: 竖标, functional: false}
 
   # Astra-specific actions: keep custom behavior out of the upstream themes.
+  Astra_decimal: {label: ".", commit: "."}
   Astra_digit_0: {label: "0", commit: "0"}
   Astra_digit_1: {label: "1", commit: "1"}
   Astra_digit_2: {label: "2", commit: "2"}

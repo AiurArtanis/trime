@@ -52,7 +52,7 @@ interface RimeApi {
 
     suspend fun selectCandidate(idx: Int, global: Boolean): Boolean
 
-    suspend fun deleteCandidate(idx: Int, global: Boolean): Boolean
+    suspend fun deleteCandidate(idx: Int, global: Boolean, text: String): Boolean
 
     suspend fun changeCandidatePage(backward: Boolean): Boolean
 

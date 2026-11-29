@@ -43,6 +43,8 @@ class AstraThemeTest :
         }
         "number layout matches the four rows in the reference" {
             val clicks = astra.presetKeyboards.getValue("number").keys.map { token(it, KeyBehavior.CLICK) }
+            // A raw period goes through Rime's Chinese punctuation map.
+            astra.presetKeys.getValue(requireNotNull(clicks[19])).commit shouldBe "."
             clicks.map { id -> astra.presetKeys[id]?.commit?.takeIf { it.isNotEmpty() } ?: id }.chunked(6) shouldBe listOf(
                 listOf("{}{Left}", "1", "2", "3", "+", "BackSpace"),
                 listOf("_", "4", "5", "6", "-", "Keyboard_defaulten"),

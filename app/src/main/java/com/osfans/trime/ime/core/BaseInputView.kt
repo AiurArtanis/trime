@@ -87,7 +87,7 @@ abstract class BaseInputView(
                         isEnabled = false
                     }
                     menu.add(R.string.forget_this_word).setOnMenuItemClickListener {
-                        rime.runIfReady { deleteCandidate(idx, global) }
+                        rime.runIfReady { deleteCandidate(idx, global, text) }
                         true
                     }
                     setOnDismissListener {

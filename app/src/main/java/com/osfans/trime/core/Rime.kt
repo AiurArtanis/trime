@@ -226,8 +226,8 @@ class Rime :
         selectRimeCandidate(idx, global).also { emitResponse() }
     }
 
-    override suspend fun deleteCandidate(idx: Int, global: Boolean): Boolean = withRimeContext {
-        deleteRimeCandidate(idx, global).also { emitResponse() }
+    override suspend fun deleteCandidate(idx: Int, global: Boolean, text: String): Boolean = withRimeContext {
+        deleteRimeCandidate(idx, global, text.toByteArray()).also { emitResponse() }
     }
 
     override suspend fun changeCandidatePage(backward: Boolean): Boolean = withRimeContext {
@@ -321,6 +321,7 @@ class Rime :
             sharedDataDir,
             userDataDir,
             BuildConfig.BUILD_VERSION_NAME,
+            com.osfans.trime.TrimeApplication.getInstance().directBootAwareContext.filesDir.resolve("forgotten-candidates").absolutePath,
             fullCheck,
         )
     }
@@ -525,6 +526,7 @@ class Rime :
             sharedDir: String,
             userDir: String,
             versionName: String,
+            forgottenPath: String,
             fullCheck: Boolean,
         )
 
@@ -602,7 +604,7 @@ class Rime :
         external fun selectRimeCandidate(index: Int, global: Boolean): Boolean
 
         @JvmStatic
-        external fun deleteRimeCandidate(index: Int, global: Boolean): Boolean
+        external fun deleteRimeCandidate(index: Int, global: Boolean, expected: ByteArray): Boolean
 
         @JvmStatic
         external fun changeRimeCandidatePage(backward: Boolean): Boolean
