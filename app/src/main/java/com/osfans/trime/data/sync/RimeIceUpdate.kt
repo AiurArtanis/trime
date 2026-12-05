@@ -56,7 +56,7 @@ object RimeIceUpdate {
                 } else {
                     null
                 }
-                val session = RimeDaemon.createSession(name)
+                val session = RimeDaemon.connect(name)
                 sessionCreated = true
                 session.runOnReady {
                     replaceConfiguration(
@@ -83,7 +83,7 @@ object RimeIceUpdate {
                 Toast.makeText(ctx, ctx.getString(R.string.configuration_failed, e.message), Toast.LENGTH_LONG).show()
             } finally {
                 withContext(NonCancellable) {
-                    if (sessionCreated) RimeDaemon.destroySession(name)
+                    if (sessionCreated) RimeDaemon.disconnect(name)
                     withContext(Dispatchers.IO) { work.deleteRecursively() }
                     running.set(false)
                 }

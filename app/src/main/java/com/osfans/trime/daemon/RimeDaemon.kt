@@ -175,7 +175,7 @@ object RimeDaemon {
             }
         }
         val name = "restart-$id"
-        val session = createSession(name)
+        val session = connect(name)
         TrimeApplication.getInstance().coroutineScope.launch {
             try {
                 session.runOnReady {
@@ -185,7 +185,7 @@ object RimeDaemon {
                 timber.log.Timber.e(e, "Rime restart failed")
             } finally {
                 notificationManager.cancel(id)
-                destroySession(name)
+                disconnect(name)
             }
         }
     }

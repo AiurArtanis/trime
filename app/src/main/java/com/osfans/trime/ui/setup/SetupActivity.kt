@@ -115,7 +115,7 @@ class SetupActivity : FragmentActivity() {
                 )
                 // Bootstrap from app storage before committing the first external tree.
                 mode.setValue(com.osfans.trime.core.data.DataStorageMode.APP_STORAGE)
-                val session = com.osfans.trime.daemon.RimeDaemon.createSession(sessionName)
+                val session = com.osfans.trime.daemon.RimeDaemon.connect(sessionName)
                 sessionCreated = true
                 run {
                     session.runOnReady {
@@ -149,7 +149,7 @@ class SetupActivity : FragmentActivity() {
                 android.widget.Toast.makeText(ctx, getString(R.string.configuration_failed, e.message), android.widget.Toast.LENGTH_LONG).show()
             } finally {
                 if (!completed) mode.setValue(previousMode)
-                if (sessionCreated) com.osfans.trime.daemon.RimeDaemon.destroySession(sessionName)
+                if (sessionCreated) com.osfans.trime.daemon.RimeDaemon.disconnect(sessionName)
                 withContext(Dispatchers.IO) {
                     directory.deleteRecursively()
                     snapshot.deleteRecursively()

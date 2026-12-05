@@ -86,7 +86,7 @@ class KeyView(
         onPress = {
             compositionCleared = false
             compositionHold = theme.name == "Astra" && key.click?.let { it.code == KeyEvent.KEYCODE_DEL && it.modifier == 0 } == true &&
-                (com.osfans.trime.daemon.RimeDaemon.getFirstSessionOrNull()?.run { statusCached.isComposing } == true)
+                (com.osfans.trime.daemon.RimeDaemon.getFirstConnectionOrNull()?.run { statusCached.isComposing } == true)
             customLongPressTimeout = if (compositionHold) 600 else null
             if (keyboard.firstPressedKeyIndex == -1) keyboard.firstPressedKeyIndex = id
             setPressedState(true)

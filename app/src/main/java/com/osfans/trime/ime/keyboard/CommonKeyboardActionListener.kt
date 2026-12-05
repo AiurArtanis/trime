@@ -186,7 +186,9 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                     }
 
                     "liquid_keyboard" -> handleLiquidKeyboard(arg)
+
                     "menu_keyboard" -> navigator.open(InputRoute.Switches)
+
                     "clipboard_window" -> handleClipboardWindow(arg)
 
                     "set_color_scheme" -> handleColorScheme(arg)

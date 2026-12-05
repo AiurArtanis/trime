@@ -12,10 +12,10 @@ import kotlin.time.Duration.Companion.minutes
 suspend fun syncUserDataSafely(): Boolean {
     if (!UserDataManager.isStorageAvailable()) return false
     val name = "astra-sync-${UUID.randomUUID()}"
-    val session = RimeDaemon.createSession(name)
+    val session = RimeDaemon.connect(name)
     return try {
         withTimeout(10.minutes) { session.runOnReady { syncUserData() } }
     } finally {
-        withContext(NonCancellable) { RimeDaemon.destroySession(name) }
+        withContext(NonCancellable) { RimeDaemon.disconnect(name) }
     }
 }
