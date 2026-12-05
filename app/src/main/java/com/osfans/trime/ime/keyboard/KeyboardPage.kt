@@ -15,16 +15,17 @@ import androidx.core.content.ContextCompat
 import com.osfans.trime.R
 import com.osfans.trime.core.RimeMessage
 import com.osfans.trime.core.SchemaItem
-import com.osfans.trime.daemon.RimeSession
+import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.model.TextKeyboard
 import com.osfans.trime.ime.broadcast.EnterKeyDisplayDelegate
 import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.keyboard.KeyboardPrefs.isLandscapeMode
+import com.osfans.trime.ime.page.InputPage
+import com.osfans.trime.ime.page.InputRoute
+import com.osfans.trime.ime.page.PageRetention
 import com.osfans.trime.ime.popup.PopupDelegate
-import com.osfans.trime.ime.window.BoardWindow
-import com.osfans.trime.ime.window.ResidentWindow
 import com.osfans.trime.util.isLandscape
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -40,13 +41,12 @@ import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
 import timber.log.Timber
 
-class KeyboardWindow(di: DI) :
-    BoardWindow.NoBarBoardWindow(di),
-    ResidentWindow,
+class KeyboardPage(di: DI) :
+    InputPage(di),
     InputBroadcastReceiver {
     private val service: TrimeInputMethodService by instance()
     private val theme: Theme by instance()
-    private val rime: RimeSession by instance()
+    private val rime: RimeConnection by instance()
     private val commonKeyboardActionListener: CommonKeyboardActionListener by instance()
     private val popup: PopupDelegate by instance()
     private val enterKeyDisplay: EnterKeyDisplayDelegate by instance()
@@ -97,14 +97,20 @@ class KeyboardWindow(di: DI) :
     /** Scale of the floating card's key area, chosen by the user. */
     var floatingScalePercent: Int = 100
 
-    companion object : ResidentWindow.Key {
+    companion object {
         lateinit var currentKeyboard: Keyboard
 
         private const val MAX_CACHED_KEYBOARDS = 3
     }
 
-    override val key: ResidentWindow.Key
-        get() = KeyboardWindow
+    override val route: InputRoute
+        get() = InputRoute.Keyboard
+
+    override val retention: PageRetention
+        get() = PageRetention.Retained
+
+    override val observesWhileHidden: Boolean
+        get() = true
 
     private val presetKeyboardIds = theme.presetKeyboards.keys.toList()
     private var currentKeyboardId = ""
@@ -117,7 +123,6 @@ class KeyboardWindow(di: DI) :
     private var currentKeyboardBaseId = ""
     private var lastKeyboardId = ""
     private var lastLockKeyboardId = ""
-    private var tempAsciiMode: Boolean? = null
 
     /**
      * Built keyboards are expensive: one [Keyboard] with all its keys plus one [KeyboardView]
@@ -163,7 +168,7 @@ class KeyboardWindow(di: DI) :
             }
         }
 
-    override fun onCreateView(): View {
+    override fun contentView(): View {
         keyboardView = context.frameLayout(R.id.keyboard_view)
         keyboardView.addOnLayoutChangeListener(onKeyboardViewLayoutChangeListener)
         val baseId = resolveBaseKeyboard(".default")
@@ -477,26 +482,18 @@ class KeyboardWindow(di: DI) :
                 }
             }
         switchKeyboard(targetKeyboard)
-        val isAsciiMode = rime.run { statusCached }.isAsciiMode
         if (targetKeyboard == ".ascii" || targetKeyboard == "number") {
-            if (tempAsciiMode == null) {
-                tempAsciiMode = isAsciiMode
-            }
-            if (!isAsciiMode) {
-                service.postRimeJob { setRuntimeOption("ascii_mode", true) }
-            }
+            service.postRimeJob { forceAsciiMode() }
         } else {
-            tempAsciiMode?.let { saved ->
-                if (isAsciiMode != saved) {
-                    service.postRimeJob { setRuntimeOption("ascii_mode", saved) }
-                }
-                tempAsciiMode = null
-            } ?: activeKeyboard?.let {
-                if (theme.style.resetAsciiModeOnFocusChange) {
-                    val targetMode = if (it.resetAsciiMode) it.asciiMode else it.lastAsciiMode
-                    if (isAsciiMode != targetMode) {
-                        service.postRimeJob { setRuntimeOption("ascii_mode", targetMode) }
-                    }
+            val resetMode =
+                activeKeyboard
+                    ?.takeIf { theme.style.resetAsciiModeOnFocusChange }
+                    ?.let { if (it.resetAsciiMode) it.asciiMode else it.lastAsciiMode }
+            service.postRimeJob {
+                // Leaving an editor that forced ASCII puts its saved mode back;
+                // otherwise the theme decides what this editor starts with.
+                if (!restoreAsciiMode() && resetMode != null && getRuntimeOption("ascii_mode") != resetMode) {
+                    setRuntimeOption("ascii_mode", resetMode)
                 }
             }
         }
@@ -558,10 +555,7 @@ class KeyboardWindow(di: DI) :
         currentKeyboardView?.invalidateAllKeys()
     }
 
-    override fun onAttached() {
-    }
-
-    override fun onDetached() {
+    override fun onHidden() {
         currentKeyboardView?.onDetach()
     }
 }

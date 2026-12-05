@@ -15,15 +15,18 @@ import com.osfans.trime.core.RimeApi
 import com.osfans.trime.core.RimeConfig
 import com.osfans.trime.core.RimeMessage
 import com.osfans.trime.core.SchemaItem
-import com.osfans.trime.daemon.RimeSession
+import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.daemon.launchOnReady
+import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.bar.ui.ToolButton
 import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.dialog.EnabledSchemaPickerDialog
-import com.osfans.trime.ime.window.BoardWindow
+import com.osfans.trime.ime.page.InputBarSpec
+import com.osfans.trime.ime.page.InputPage
+import com.osfans.trime.ime.page.InputRoute
 import com.osfans.trime.ui.main.settings.ThemePickerDialog
 import com.osfans.trime.util.AppUtils
 import kotlinx.coroutines.launch
@@ -37,13 +40,16 @@ import splitties.views.dsl.core.add
 import splitties.views.dsl.recyclerview.recyclerView
 import splitties.views.recyclerview.gridLayoutManager
 
-class SwitchOptionWindow(di: DI) :
-    BoardWindow.BarBoardWindow(di),
+class SwitchOptionPage(di: DI) :
+    InputPage(di),
     InputBroadcastReceiver {
     private val service: TrimeInputMethodService by instance()
-    private val rime: RimeSession by instance()
+    private val rime: RimeConnection by instance()
     private val scope: ThemeScope by instance()
     private val theme: Theme get() = scope.theme
+
+    override val route: InputRoute
+        get() = InputRoute.Switches
 
     private val staticEntries by lazy {
         arrayOf(
@@ -83,9 +89,13 @@ class SwitchOptionWindow(di: DI) :
         }
     }
 
+    private val sharedInputState by AppPrefs.defaultInstance().general.sharedInputState
+
     private suspend fun RimeApi.applyOption(option: String, value: Boolean) {
         setRuntimeOption(option, value)
-        if (option in saveOptions) {
+        // librime restores `var/option/*` into every new session, so writing it
+        // would hand this app's choice to every other app.
+        if (!sharedInputState.isPerApp() && option in saveOptions) {
             RimeConfig.openUserConfig("user").use {
                 it.setBool("var/option/$option", value)
             }
@@ -102,7 +112,7 @@ class SwitchOptionWindow(di: DI) :
 
     private val adapter: SwitchOptionAdapter by lazy {
         object : SwitchOptionAdapter() {
-            override val scope: ThemeScope = this@SwitchOptionWindow.scope
+            override val scope: ThemeScope = this@SwitchOptionPage.scope
 
             override fun onItemClick(
                 view: View,
@@ -171,7 +181,7 @@ class SwitchOptionWindow(di: DI) :
     val view by lazy {
         context.recyclerView {
             layoutManager = gridLayoutManager(4)
-            adapter = this@SwitchOptionWindow.adapter
+            adapter = this@SwitchOptionPage.adapter
         }
     }
 
@@ -195,7 +205,7 @@ class SwitchOptionWindow(di: DI) :
 
     private var viewCreated = false
 
-    override fun onCreateView(): View {
+    override fun contentView(): View {
         viewCreated = true
         return view
     }
@@ -224,9 +234,9 @@ class SwitchOptionWindow(di: DI) :
         }
     }
 
-    override fun onCreateBarView() = barExternalView
+    override fun barSpec(): InputBarSpec = InputBarSpec(external = barExternalView)
 
-    override fun onAttached() {
+    override fun onShown() {
         rime.launchOnReady { api ->
             val data = api.currentSchema().switches
             service.lifecycleScope.launch {
@@ -240,7 +250,7 @@ class SwitchOptionWindow(di: DI) :
         }
     }
 
-    override fun onDetached() {
+    override fun onHidden() {
         popupMenu?.dismiss()
         popupMenu = null
     }

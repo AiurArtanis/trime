@@ -25,6 +25,7 @@ import com.osfans.trime.util.NinePatchBitmapFactory
 import com.osfans.trime.util.WeakHashSet
 import com.osfans.trime.util.isNightMode
 import java.io.File
+import kotlin.math.ceil
 
 /**
  * Global entry point for the colors and drawables of the active theme.
@@ -309,7 +310,7 @@ object ColorManager {
         val srcWidth = bounds.outWidth
         val srcHeight = bounds.outHeight
         if (srcWidth <= 0 || srcHeight <= 0) return null
-        val (width, height) = BitmapSampling.coverSize(srcWidth, srcHeight, targetWidth, targetHeight)
+        val (width, height) = coverSize(srcWidth, srcHeight, targetWidth, targetHeight)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, _, _ ->
                 decoder.setTargetSize(width, height)
@@ -318,7 +319,7 @@ object ColorManager {
             val options =
                 BitmapFactory.Options().apply {
                     inSampleSize =
-                        BitmapSampling.calculateSampleSize(srcWidth, srcHeight, targetWidth, targetHeight)
+                        calculateSampleSize(srcWidth, srcHeight, targetWidth, targetHeight)
                 }
             val sampled = BitmapFactory.decodeFile(file.path, options) ?: return null
             if (sampled.width == width && sampled.height == height) {
@@ -329,6 +330,37 @@ object ColorManager {
                 }
             }
         }
+    }
+
+    /** The size that covers the target view, as `CENTER_CROP` would draw it; never upscales. */
+    private fun coverSize(
+        srcWidth: Int,
+        srcHeight: Int,
+        targetWidth: Int,
+        targetHeight: Int,
+    ): Pair<Int, Int> {
+        if (srcWidth <= 0 || srcHeight <= 0 || targetWidth <= 0 || targetHeight <= 0) {
+            return srcWidth to srcHeight
+        }
+        val scale = maxOf(targetWidth.toFloat() / srcWidth, targetHeight.toFloat() / srcHeight)
+        if (scale >= 1f) return srcWidth to srcHeight
+        val width = ceil(srcWidth * scale).toInt().coerceIn(1, srcWidth)
+        val height = ceil(srcHeight * scale).toInt().coerceIn(1, srcHeight)
+        return width to height
+    }
+
+    /** The power-of-two `inSampleSize` that still covers the target afterwards. */
+    private fun calculateSampleSize(
+        srcWidth: Int,
+        srcHeight: Int,
+        targetWidth: Int,
+        targetHeight: Int,
+    ): Int {
+        var sample = 1
+        while (srcWidth / (sample * 2) >= targetWidth && srcHeight / (sample * 2) >= targetHeight) {
+            sample *= 2
+        }
+        return sample
     }
 
     private fun resolveImageFilePath(
