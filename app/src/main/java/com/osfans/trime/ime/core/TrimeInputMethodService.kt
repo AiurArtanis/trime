@@ -35,6 +35,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
+import com.osfans.trime.core.InputContextRequest
 import com.osfans.trime.core.KeyModifiers
 import com.osfans.trime.core.KeyValue
 import com.osfans.trime.core.RimeApi
@@ -74,6 +75,7 @@ import timber.log.Timber
 open class TrimeInputMethodService : LifecycleInputMethodService() {
     private lateinit var rime: RimeConnection
     private val jobs = Channel<Job>(capacity = Channel.UNLIMITED)
+    private val virtualKeyCharacterMap by lazy { KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD) }
 
     private val prefs = AppPrefs.defaultInstance()
     private lateinit var decorView: View
@@ -228,6 +230,12 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         }
     }
 
+    private fun privateModeOf(capabilities: EditorCapabilities): Boolean = capabilities.shouldSkipLearning(prefs.general.respectPrivateInput.getValue())
+
+    internal fun canRecordSymbolHistory(privateCommit: Boolean = false): Boolean = currentInputEditorInfo
+        ?.let { EditorCapabilities.fromEditorInfo(it) }
+        .allowsSymbolHistory(prefs.general.respectPrivateInput.getValue(), privateCommit)
+
     private fun registerReceiver() {
         val intentFilter =
             IntentFilter().apply {
@@ -282,7 +290,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         when (it) {
             is RimeMessage.CommitTextMessage -> {
                 if (!it.data.text.isNullOrEmpty()) {
-                    if (commitText(it.data.text)) {
+                    if (commitText(it.data.text) && canRecordSymbolHistory(it.privateMode)) {
                         val symbols = com.osfans.trime.data.CommittedSymbols.extract(it.data.text)
                         if (symbols.isNotEmpty()) {
                             runCatching { committedSymbolHistory.record(symbols) }
@@ -319,17 +327,29 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
                             else -> {
                                 val keyCode = it.value.keyCode
-                                if (keyCode != KeyEvent.KEYCODE_UNKNOWN) {
-                                    // recognized keyCode
-                                    sendDownUpKeyEvent(
-                                        keyCode,
-                                        it.modifiers.metaState or meta(
-                                            alt = it.modifiers.alt,
-                                            shift = it.modifiers.shift,
-                                            ctrl = it.modifiers.ctrl,
-                                            meta = it.modifiers.meta,
-                                        ),
+                                val metaState =
+                                    it.modifiers.metaState or meta(
+                                        alt = it.modifiers.alt,
+                                        shift = it.modifiers.shift,
+                                        ctrl = it.modifiers.ctrl,
+                                        meta = it.modifiers.meta,
                                     )
+                                val inputType = currentInputEditorInfo?.inputType ?: InputType.TYPE_NULL
+                                val text =
+                                    resolveVirtualKeyCommitText(
+                                        it.value.value,
+                                        keyCode,
+                                        it.modifiers,
+                                        metaState,
+                                        inputType,
+                                    ) { code, meta ->
+                                        virtualKeyCharacterMap.get(code, meta)
+                                    }
+                                if (text != null) {
+                                    commitText(text)
+                                } else if (keyCode != KeyEvent.KEYCODE_UNKNOWN) {
+                                    // recognized keyCode
+                                    sendDownUpKeyEvent(keyCode, metaState)
                                     if (it.modifiers.ctrl && keyCode == KeyEvent.KEYCODE_C) clearTextSelection()
                                 } else {
                                     if (it.value.value > 0) {
@@ -687,10 +707,12 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         composingText = ""
         Timber.d("onStartInput: restarting=$restarting")
         editorGeneration++
-        val isNullType = attribute.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL
+        val capabilities = EditorCapabilities.fromEditorInfo(attribute)
+        val isNullType = capabilities.isNullInputType
         val pkgName = resolvePackageName(attribute)
+        val privateMode = privateModeOf(capabilities)
         postRimeJob {
-            activateSession(pkgName)
+            activateSession(InputContextRequest(pkgName, privateMode))
             if (restarting) {
                 // when input restarts in the same editor, clear previous composition
                 clearComposition()
@@ -727,13 +749,16 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         // both cheap and most likely to succeed.
         RimeDaemon.ensureRimeStarted()
         InputFeedbackManager.startInput()
+        val pkgName = resolvePackageName(attribute)
+        val privateMode = privateModeOf(EditorCapabilities.fromEditorInfo(attribute))
+        val request = InputContextRequest(pkgName, privateMode)
         postRimeJob {
+            activateSession(request)
             updateRimeOption(this)
         }
         val (useVirtualKeyboard, useCandidatesView) =
             inputDeviceManager.evaluateOnStartInputView(attribute, this)
         if (useVirtualKeyboard) {
-            val pkgName = resolvePackageName(attribute)
             if (rime.run { isSessionPending(pkgName) && isReady }) {
                 // [InputView.startInput] reads the active session (it picks the
                 // keyboard by schema), so it must not run before the switch. The
@@ -743,7 +768,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                 // instead of leaving the window empty.
                 val generation = editorGeneration
                 postRimeJob {
-                    activateSession(pkgName)
+                    activateSession(request)
                     withContext(Dispatchers.Main) {
                         if (generation == editorGeneration) startInputView(attribute, restarting)
                     }
@@ -1207,4 +1232,45 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         dialog.show()
         showingDialog = dialog
     }
+}
+
+/**
+ * Resolves an unhandled virtual keyboard key event into printable text for
+ * `InputConnection.commitText`, or returns `null` when it must be forwarded via
+ * `InputConnection.sendKeyEvent` (`TYPE_NULL` editors, control keys, navigation keys,
+ * modifier shortcuts, or combining dead keys).
+ */
+internal fun resolveVirtualKeyCommitText(
+    value: Int,
+    keyCode: Int,
+    modifiers: KeyModifiers,
+    metaState: Int,
+    inputType: Int = InputType.TYPE_CLASS_TEXT,
+    unicodeLookup: (keyCode: Int, metaState: Int) -> Int,
+): String? {
+    if (inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL) return null
+    if (modifiers.ctrl || modifiers.alt || modifiers.meta) return null
+
+    val needsMapLookup =
+        keyCode != KeyEvent.KEYCODE_UNKNOWN &&
+            (
+                ((modifiers.shift || modifiers.capsLock) && value !in 'A'.code..'Z'.code) ||
+                    (modifiers.numLock && keyCode in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_EQUALS)
+                )
+    if (needsMapLookup) {
+        val mapped = unicodeLookup(keyCode, metaState)
+        val isCombining = mapped and KeyCharacterMap.COMBINING_ACCENT != 0
+        return if (!isCombining &&
+            mapped > 0 &&
+            !Character.isISOControl(mapped) &&
+            mapped != KeyCharacterMap.HEX_INPUT.code &&
+            mapped != KeyCharacterMap.PICKER_DIALOG_INPUT.code
+        ) {
+            Character.toString(mapped)
+        } else {
+            null
+        }
+    }
+
+    return if (value in 0x20..0x7E) Character.toString(value) else null
 }

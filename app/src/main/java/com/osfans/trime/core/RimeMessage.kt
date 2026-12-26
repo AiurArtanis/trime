@@ -69,6 +69,7 @@ sealed class RimeMessage<T>(
 
     data class CommitTextMessage(
         override val data: CommitProto,
+        val privateMode: Boolean = false,
     ) : RimeMessage<CommitProto>(data) {
         override val messageType = MessageType.Commit
     }
@@ -158,7 +159,7 @@ sealed class RimeMessage<T>(
                 )
 
             MessageType.Commit ->
-                CommitTextMessage(params[0] as CommitProto)
+                CommitTextMessage(params[0] as CommitProto, params.getOrNull(1) as? Boolean ?: false)
 
             MessageType.InlinePreedit ->
                 InlinePreeditMessage(params[0] as String)
