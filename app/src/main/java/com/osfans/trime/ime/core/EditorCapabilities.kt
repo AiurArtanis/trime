@@ -5,8 +5,7 @@ import android.text.InputType
 import android.view.inputmethod.EditorInfo
 
 /** Both the originating session and the editor receiving the commit must allow learning. */
-internal fun EditorCapabilities?.allowsSymbolHistory(respectAppRequest: Boolean, privateCommit: Boolean = false): Boolean =
-    this != null && !privateCommit && !shouldSkipLearning(respectAppRequest)
+internal fun EditorCapabilities?.allowsSymbolHistory(respectAppRequest: Boolean, privateCommit: Boolean = false): Boolean = this != null && !privateCommit && !shouldSkipLearning(respectAppRequest)
 
 /** Editor properties derived from [EditorInfo] that affect how input is handled. */
 internal data class EditorCapabilities(

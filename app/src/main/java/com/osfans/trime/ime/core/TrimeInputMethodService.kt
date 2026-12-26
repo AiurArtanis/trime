@@ -355,7 +355,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                                     if (it.value.value > 0) {
                                         runCatching {
                                             commitText(Character.toString(it.value.value))
-                                        }.getOrElse { t -> Timber.w(t, "Unhandled Virtual KeyEvent: $it") }
+                                        }.onFailure { t -> Timber.w(t, "Unhandled Virtual KeyEvent: $it") }
                                     } else {
                                         Timber.w("Unhandled Virtual KeyEvent: $it")
                                     }
@@ -376,7 +376,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                             if (!it.modifiers.release && it.value.value > 0) {
                                 runCatching {
                                     commitText(Character.toString(it.value.value))
-                                }.getOrElse { t -> Timber.w(t, "Unhandled Rime KeyEvent: $it") }
+                                }.onFailure { t -> Timber.w(t, "Unhandled Rime KeyEvent: $it") }
                             } else {
                                 Timber.w("Unhandled Rime KeyEvent: $it")
                             }

@@ -16,7 +16,7 @@ internal object MaintenanceDiagnostics {
                 target.writeText(target.readLines().takeLast(128).joinToString("\n", postfix = "\n"))
             }
             target.appendText("${System.currentTimeMillis()} $stage $errorClass\n")
-        }
+        }.let { }
     }
 
     @Synchronized

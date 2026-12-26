@@ -20,3 +20,9 @@ spotless {
         ktlint("1.8.0")
     }
 }
+
+// Spotless scans the project tree, including the directory populated by OpenCC.
+// Keep standalone style checks independent of the native dictionary build.
+tasks.matching { it.name == "spotlessKotlin" }.configureEach {
+    mustRunAfter(":app:installOpenCCData")
+}

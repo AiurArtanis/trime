@@ -78,7 +78,7 @@ object AtomicSafFileCopy {
             backupUri?.let { backup ->
                 DocumentsContract.renameDocument(contentResolver, backup, fileName)
             }
-            runCatching { DocumentsContract.deleteDocument(contentResolver, tempUri) }
+            runCatching { DocumentsContract.deleteDocument(contentResolver, tempUri) }.onFailure(e::addSuppressed)
             throw e
         }
     }
