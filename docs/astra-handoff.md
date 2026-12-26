@@ -1,5 +1,14 @@
 # 同文输入法(Astra) 开发交接
 
+## 2026-12-26 Astra 25 候选，待三星实机覆盖验证
+
+- `src` 从 `69cec57f` 快进至 `04fe9cff`，与 upstream/develop 相同。已备份 `archive/astra24-before-private-20261226`。候选分支 `integrate/astra25-private-20261226` 的合并提交 `27aa344c` 双亲为 `0c41fe85` 和 `04fe9cff`。APK 源码 `3ee759a6`。下次整合从本候选继续，`develop` 保持正式 24。
+- 上游新增 20 个提交。librime 升至 1.19.0 后的 `b15f0138`，改用内置日志。密码框始终不学习，应用请求隐私时默认不学习，可在常规设置调整。另改进虚拟键可打印字符上屏、方向键选区的 Shift 保持、浮动键盘弹窗位置和剪贴板规则过滤。布局计算移至 KeyboardView，符号固定栏复用键盘按键。构建依赖包括 AGP 9.5.3、Kotlin 2.5.0 和 Spotless 8.12.0。
+- 冲突在 Rime.kt 和 KeyView.kt。保留上游输入上下文与隐私选项，部署、同步、回滚仍串行并在关闭引擎后处理文件，重建输入会话时恢复请求的隐私状态。按键组合与长按清空编码统一使用键盘索引。Astra 常用符号的候选及面板两个入口都遵循隐私设置，延迟到达的私密候选不会在换框后计数。标准主题与上游一致。未变更用户数据格式、外部目录或数据库迁移逻辑。
+- 首轮合并构建发现新版 Spotless 与 OpenCC 任务没有明确顺序，另有换行及格式差异。修复后 wrapper 9.8.2 完整重跑通过，357 项应用测试无失败或跳过，含 4 项符号隐私测试。spotlessCheck 通过，lint 0 errors / 46 warnings。使用模拟 Rime API 对当前 SessionPool 做了复用、隔离、失败、淘汰、清空及重建测试。49 项 APK 资源匹配清单，48 个共享文件与 24 逐字节一致。ARM64 动态依赖、关键 JNI 入口、包名、签名和对齐均通过检查。日志 E:/trime-build-env/astra25-check/final.log。首组 Gradle 166228 和 Kotlin 166220、47176 自动退出，确认环境独占后 wrapper --stop 关闭 123208、167008，最后两项退出前工作集约 3.71 GiB，复查五个 PID 均已退出。
+- NAS `trime-debug/candidates/trime-astra-25-private-candidate-arm64-v8a-debug.apk`，versionCode 20270120。SHA256 回读为 `9cda54595b0a8126b2cda6eede4f6235a37bcc72746193a2a7f56619ca90b83a`。同签名恢复包 E:/trime-build-env/astra25-check/astra23-recovery-20270121.apk 基于已实测的 23，除清单版本号以外内容一致，未装机。后续新包至少 20270122。
+- USB 和无线调试均无设备。引擎、构建依赖及输入上下文已变化，不替换正式版。下次核对三星实际版本，先备份私有及外部数据再原地覆盖。检查冷启动、拼音、数字小数点、Shift、浮动预览和两个符号入口。用测试字符确认普通框会累计频次，密码与隐私框不会，换框及部署后仍正确。核对词库、剪贴板、收藏、删词和常用记录后再考虑转正。
+
 ## 2026-12-19 Astra 24 正式交付
 
 - 纯上游 `src` 已快进到 `69cec57f`，整合提交 `9ae1a1e8` 的双亲是 Astra 23 的 `a08235c7` 和该上游提交。个人主线 `develop` 从 21 连续纳入 22、23 和 24，包含自 `cdfd0958` 起的 19 个上游提交。备份分支为 `archive/astra21-before-astra24-20261219` 和 `archive/astra23-before-contrast-20261219`。
